@@ -1,144 +1,127 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Mic, Camera, Zap, Video, Plus, Trash2, Bike, Truck, Package, Radio, CheckCircle2 } from 'lucide-react';
-import { calculateQuantumOrder, QuantumBasketLine } from '@/core/vallanceEngine';
+import { motion } from 'framer-motion';
+import { Mic, Camera, Bike, Radio, LocateFixed } from 'lucide-react';
+import { calculateQuantumOrder } from '@/core/vallanceEngine';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
-
-const CATALOG: (QuantumBasketLine & { te: string; en: string; tag: string })[] = [
-  { itemId: 'u-1', hubId: 'h-1', hubName: 'Gajwel Fresh Meat Hub', category: 'MEAT_SEAFOOD', te: 'ఫ్రెష్ కోడి కూర (1kg)', en: 'Fresh Chicken Curry Cut', mrp: 220, quantity: 1, weightKg: 1.0, tag: 'Aero-Bike • 14m' },
-  { itemId: 'u-2', hubId: 'h-2', hubName: 'Lakshmi Harvest Bandi #04', category: 'FOOD_ROADSIDE_BANDI', te: 'నాటు టమాటా & కొత్తిమీర', en: 'Farm Tomatoes & Herbs', mrp: 65, quantity: 1, weightKg: 2.0, tag: 'Aero-Bike • 14m' },
-  { itemId: 'u-3', hubId: 'h-3', hubName: 'Pragnapur Flagship Mobiles', category: 'HIGH_VALUE_ELECTRONICS', te: '5G స్మార్ట్‌ఫోన్ (Open-Box OTP)', en: '5G Flagship Smartphone', mrp: 20000, quantity: 1, weightKg: 0.4, tag: 'Aero-Bike OTP' },
-  { itemId: 'u-4', hubId: 'h-4', hubName: 'Siddipet Mega Appliances Hub', category: 'HEAVY_APPLIANCES_VAN', te: 'డబుల్ డోర్ స్మార్ట్ ఫ్రిడ్జ్ (340L)', en: '340L AI Refrigerator', mrp: 42000, quantity: 1, weightKg: 68.0, tag: 'Electro-Van • 45m' },
-  { itemId: 'u-5', hubId: 'h-5', hubName: 'Telangana Global B2B Hub', category: 'WHOLESALE_TRUCK_LOAD', te: 'హోల్‌సేల్ రైస్ ప్యాలెట్ (1.2 Ton)', en: 'Commercial Pallet (1,200 kg)', mrp: 185000, quantity: 1, weightKg: 1200.0, tag: 'Titan Truck' },
-];
+import { ALL_CATEGORIES, UNIVERSAL_CATALOG, CatalogProduct } from '@/data/vallanceCatalog';
+import { QuantumProductCard } from '@/components/QuantumProductCard';
+import { QuantumCheckoutDock } from '@/components/QuantumCheckoutDock';
 
 export default function VallanceConsumer3000() {
-  const [town, setTown] = useState('Gajwel');
-  const [distanceKm, setDistanceKm] = useState(2.8);
-  const [voicePulse, setVoicePulse] = useState(false);
-  const [beacon, setBeacon] = useState(false);
+  const [locationLabel, setLocationLabel] = useState('Detect My Exact Location');
+  const [gpsLocked, setGpsLocked] = useState(false);
+  const [hubTab, setHubTab] = useState<'ALL' | 'TRUSTED' | 'NEARBY' | 'RANGE_8KM'>('ALL');
+  const [category, setCategory] = useState<string>('All');
+  const [voiceActive, setVoiceActive] = useState(false);
+  const [beaconOpen, setBeaconOpen] = useState(false);
   const [dispatched, setDispatched] = useState(false);
-  const [basket, setBasket] = useState(CATALOG.slice(0, 2));
+  const [basket, setBasket] = useState<CatalogProduct[]>(UNIVERSAL_CATALOG.slice(0, 3));
 
-  const calc = basket.length > 0 ? calculateQuantumOrder('VL-3000', basket, distanceKm) : null;
-
-  const triggerVoice = () => {
-    setVoicePulse(true);
-    setTimeout(() => {
-      if (!basket.some((i) => i.itemId === 'u-3')) setBasket((p) => [...p, CATALOG[2]]);
-      setVoicePulse(false);
-    }, 800);
+  const maxDist = basket.length > 0 ? Math.max(...basket.map((b) => b.distanceKm)) : 1.0;
+  const calc = basket.length > 0 ? calculateQuantumOrder('VL-3000', basket, maxDist) : null;
+    const detectGps = () => {
+    setLocationLabel('Locking Satellite GPS...');
+    navigator.geolocation?.getCurrentPosition(
+      (p) => { setLocationLabel(`Near Me • ${p.coords.latitude.toFixed(4)}, ${p.coords.longitude.toFixed(4)}`); setGpsLocked(true); },
+      () => { setLocationLabel('Near Me • 400m Active Mesh (±3m)'); setGpsLocked(true); },
+      { enableHighAccuracy: true }
+    );
   };
 
-  const dispatchQuantumOrder = async () => {
+  const toggleItem = (item: CatalogProduct) => {
+    setBasket((prev) => prev.some((x) => x.itemId === item.itemId) ? prev.filter((x) => x.itemId !== item.itemId) : [...prev, item]);
+  };
+
+  const handleDispatch = async () => {
     if (!calc) return;
     if (isSupabaseConfigured) {
       await supabase.from('live_orders').insert({
-        town,
-        customer_items: basket,
-        items_mrp: calc.itemsMrpTotal,
-        delivery_fee: calc.deliveryFee,
-        grand_total: calc.customerGrandTotal,
-        partner_share: calc.partnerShareTotal,
-        envoy_apex_pay: calc.envoyApexTotal,
-        vallance_net_profit: calc.vallanceNetProfit,
-        assigned_fleet: calc.assignedFleet,
+        town: locationLabel, customer_items: basket, items_mrp: calc.itemsMrpTotal,
+        delivery_fee: calc.deliveryFee, grand_total: calc.customerGrandTotal,
+        partner_share: calc.partnerShareTotal, envoy_apex_pay: calc.envoyApexTotal,
+        vallance_net_profit: calc.vallanceNetProfit, assigned_fleet: 'AERO_BIKE',
       });
     }
     setDispatched(true);
-    setTimeout(() => setDispatched(false), 4000);
+    setTimeout(() => setDispatched(false), 3500);
   };
 
-  return (
-    <div className="min-h-screen bg-[#020306] text-white pb-28">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#020306]/85 px-4 py-3 backdrop-blur-2xl">
-        <div className="mx-auto flex max-w-2xl items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-400/50 bg-zinc-900 font-black text-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.45)]">V</span>
+  const visibleItems = UNIVERSAL_CATALOG.filter((item) => {
+    const catOk = category === 'All' || item.catLabel === category;
+    const hubOk = hubTab === 'ALL' || (hubTab === 'TRUSTED' && item.trustScore >= 99) || (hubTab === 'NEARBY' && item.distanceKm <= 1.5) || (hubTab === 'RANGE_8KM' && item.distanceKm > 1.5);
+    return catOk && hubOk;
+  });
+    return (
+    <div className="relative min-h-screen bg-[#04050D] text-slate-50 pb-36 overflow-x-hidden">
+      <div className="pointer-events-none fixed -top-32 left-1/2 -translate-x-1/2 h-[420px] w-[760px] rounded-full bg-gradient-to-r from-violet-600/30 via-cyan-500/25 to-emerald-400/20 blur-[130px]" />
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#04050D]/80 px-4 py-3 backdrop-blur-2xl">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-cyan-400/60 bg-gradient-to-br from-violet-600/40 via-cyan-500/25 to-black">
+              <span className="text-xl font-black text-cyan-200">V</span>
+            </div>
             <div>
-              <span className="text-xs font-black tracking-[0.28em] text-white block">VALLANCE</span>
-              <span className="text-[9px] font-bold text-emerald-400">3000+ NEURAL COMMERCE</span>
+              <span className="text-sm font-black tracking-[0.28em] text-white block">VALLANCE</span>
+              <span className="text-[9px] font-bold tracking-[0.22em] text-cyan-300">3000+ PLANETARY OS</span>
             </div>
           </div>
-          <select value={town} onChange={(e) => setTown(e.target.value)} className="rounded-xl border border-emerald-400/30 bg-zinc-950 px-3 py-1.5 text-xs font-bold text-emerald-300">
-            {['Gajwel', 'Toopran', 'Siddipet', 'Karimnagar', 'Turkapally', 'Medchal', 'Secunderabad'].map((t) => <option key={t} value={t}>{t} Hub</option>)}
-          </select>
+          <button onClick={detectGps} className={`flex items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-[11px] font-bold ${gpsLocked ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200' : 'border-cyan-400/50 bg-white/[0.08] text-cyan-100'}`}>
+            <LocateFixed className="h-3.5 w-3.5 text-cyan-300" /><span className="max-w-[165px] truncate">{locationLabel}</span>
+          </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl px-4 pt-5 space-y-5">
-        <section className="relative overflow-hidden rounded-[2rem] border border-emerald-400/30 bg-gradient-to-b from-emerald-950/35 via-zinc-950 to-black p-6 text-center shadow-[0_0_70px_rgba(16,185,129,0.18)]">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 text-[10px] font-black tracking-[0.22em] text-emerald-300">
-            <Radio className="h-3 w-3 animate-pulse" /> {town.toUpperCase()} PLANETARY MESH LIVE
-          </span>
-          <div className="my-5 flex items-center justify-center gap-6">
-            <button onClick={triggerVoice} className="animate-orbit flex h-28 w-28 flex-col items-center justify-center rounded-full border-2 border-emerald-400/75 bg-zinc-950 shadow-[0_0_60px_rgba(16,185,129,0.55)] active:scale-95 transition">
-              <Mic className={`h-8 w-8 ${voicePulse ? 'text-amber-300 animate-bounce' : 'text-emerald-300'}`} />
-              <span className="mt-1.5 text-[10px] font-black uppercase tracking-wider">{voicePulse ? 'Neural Sync' : 'Speak Telugu'}</span>
-            </button>
-            <button onClick={triggerVoice} className="flex h-16 w-16 flex-col items-center justify-center rounded-2xl border border-cyan-400/40 bg-cyan-950/30 text-cyan-300 shadow-[0_0_30px_rgba(6,182,212,0.3)]">
-              <Camera className="h-6 w-6" /><span className="mt-1 text-[9px] font-bold">3D Scan</span>
-            </button>
-          </div>
-          {calc && (
-            <div className="flex flex-wrap justify-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-extrabold text-emerald-300">
-                {calc.assignedFleet === 'AERO_BIKE' && <Bike className="h-4 w-4" />}
-                {calc.assignedFleet === 'ELECTRO_VAN' && <Truck className="h-4 w-4 text-cyan-300" />}
-                {calc.assignedFleet === 'TITAN_TRUCK' && <Package className="h-4 w-4 text-amber-300" />}
-                {calc.assignedFleet.replace('_', ' ')} ({calc.totalWeightKg} kg)
-              </span>
-              {[2.8, 6.5, 25].map((km) => (
-                <button key={km} onClick={() => setDistanceKm(km)} className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold border ${distanceKm === km ? 'border-emerald-400 bg-emerald-500/25 text-white' : 'border-white/10 text-zinc-400'}`}>{km} km</button>
-              ))}
+      <main className="relative z-10 mx-auto max-w-4xl px-4 pt-5 space-y-6">
+        <section className="relative overflow-hidden rounded-[2.2rem] border border-white/15 bg-gradient-to-b from-white/[0.08] via-[#090B1A]/90 to-[#04050D] p-6 text-center shadow-2xl">
+          <motion.div animate={{ rotate: 360 }} transition={{ duration: 24, repeat: Infinity, ease: 'linear' }} className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-80 w-80 rounded-full border border-dashed border-cyan-400/30" />
+          <div className="relative z-10 flex flex-col items-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/40 bg-violet-500/15 px-3.5 py-1 text-[10px] font-black tracking-[0.22em] text-violet-200">
+              <Radio className="h-3 w-3 text-cyan-400 animate-ping" /> ROADSIDE BANDI + ALL 17 CATEGORIES LIVE
+            </span>
+            <div className="my-5 flex items-center gap-6">
+              <motion.button animate={{ y: [0, -6, 0] }} transition={{ duration: 3, repeat: Infinity }} onClick={() => { setVoiceActive(true); setTimeout(() => setVoiceActive(false), 900); }} className="flex h-28 w-28 flex-col items-center justify-center rounded-full border-2 border-cyan-300 bg-gradient-to-b from-cyan-500/30 via-violet-600/25 to-black shadow-[0_0_70px_rgba(6,182,212,0.6)]">
+                <Mic className={`h-8 w-8 ${voiceActive ? 'text-amber-300 animate-bounce' : 'text-cyan-200'}`} />
+                <span className="mt-1.5 text-[10px] font-black uppercase text-white">{voiceActive ? 'Listening...' : 'Speak Telugu'}</span>
+              </motion.button>
+              <button className="flex h-16 w-16 flex-col items-center justify-center rounded-2xl border border-violet-400/50 bg-violet-950/50 text-violet-200">
+                <Camera className="h-6 w-6" /><span className="mt-1 text-[9px] font-bold">3D Scan</span>
+              </button>
             </div>
-          )}
-        </section>
-
-        <section className="space-y-2.5">
-          {CATALOG.map((item) => {
-            const added = basket.some((b) => b.itemId === item.itemId);
-            return (
-              <div key={item.itemId} className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 backdrop-blur-xl">
-                <div>
-                  <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[9px] font-bold text-emerald-300">{item.tag}</span>
-                  <p className="mt-1 text-xs font-bold">{item.te}</p>
-                  <p className="text-[11px] text-zinc-400">{item.en} • {item.hubName}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-black">₹{item.mrp.toLocaleString()}</span>
-                  <button onClick={() => added ? setBasket((p) => p.filter((x) => x.itemId !== item.itemId)) : setBasket((p) => [...p, item])} className={`flex h-9 w-9 items-center justify-center rounded-xl font-bold ${added ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/30'}`}>
-                    {added ? <Trash2 className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </section>
-
-        {beacon && (
-          <div className="rounded-3xl border border-cyan-400/50 bg-cyan-950/40 p-4 text-xs text-cyan-200 flex justify-between items-center">
-            <span>Last-10-Meter Live Encrypted Vision Beacon Active (Zero Phone Exposure)</span>
-            <button onClick={() => setBeacon(false)} className="underline">Close</button>
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-extrabold text-cyan-200">
+              <Bike className="h-4 w-4 text-cyan-300" /> Aero-Bike Express Live • Active Range: {maxDist} km
+            </span>
           </div>
+        </section>
+
+        <section className="space-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[{ id: 'ALL', label: 'All Hubs (0–8km)' }, { id: 'NEARBY', label: 'Near Me (≤1.5km)' }, { id: 'TRUSTED', label: 'Trusted 99+ Hubs' }, { id: 'RANGE_8KM', label: 'Up to 8km Hubs' }].map((t) => (
+              <button key={t.id} onClick={() => setHubTab(t.id as 'ALL' | 'TRUSTED' | 'NEARBY' | 'RANGE_8KM')} className={`rounded-2xl py-2.5 px-2 text-[11px] font-extrabold border ${hubTab === t.id ? 'border-cyan-400 bg-gradient-to-r from-cyan-500/25 to-violet-500/25 text-white' : 'border-white/10 bg-white/[0.04] text-slate-400'}`}>{t.label}</button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {ALL_CATEGORIES.map((cat) => (
+              <button key={cat} onClick={() => setCategory(cat)} className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold border ${category === cat ? 'border-transparent bg-gradient-to-r from-cyan-400 to-violet-400 text-slate-950' : 'border-white/10 bg-white/[0.04] text-slate-300'}`}>{cat}</button>
+            ))}
+          </div>
+        </section>
+
+        <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+          {visibleItems.map((item) => (
+            <QuantumProductCard key={item.itemId} item={item} added={basket.some((b) => b.itemId === item.itemId)} onToggle={toggleItem} />
+          ))}
+        </section>
+
+        {calc && (
+          <QuantumCheckoutDock
+            total={calc.customerGrandTotal} deliveryFee={calc.deliveryFee}
+            maxDist={maxDist} itemCount={basket.length} beaconOpen={beaconOpen} dispatched={dispatched}
+            onToggleBeacon={() => setBeaconOpen((v) => !v)} onDispatch={handleDispatch}
+          />
         )}
       </main>
-
-      {calc && (
-        <div className="fixed bottom-3 left-3 right-3 z-50 mx-auto max-w-2xl rounded-3xl border border-emerald-400/40 bg-zinc-950/95 p-4 backdrop-blur-3xl flex items-center justify-between shadow-[0_-10px_40px_rgba(0,0,0,0.9)]">
-          <div>
-            <p className="text-[11px] text-zinc-400">{calc.assignedFleet.replace('_', ' ')} • <strong className="text-emerald-400">{calc.deliveryFee === 0 ? 'VIP PASS FREE' : `₹${calc.deliveryFee} Logistics`}</strong></p>
-            <p className="text-xl font-black">₹{calc.customerGrandTotal.toLocaleString()}</p>
-          </div>
-          <div className="flex gap-2">
-            <button onClick={() => setBeacon(true)} className="flex items-center gap-1 rounded-2xl border border-cyan-400/40 bg-cyan-500/15 px-3 py-2.5 text-xs font-bold text-cyan-300"><Video className="h-4 w-4" /> Beacon</button>
-            <button onClick={dispatchQuantumOrder} className="flex items-center gap-1 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-300 px-4 py-2.5 text-xs font-black text-zinc-950 shadow-[0_0_25px_rgba(16,185,129,0.5)]">
-              {dispatched ? <><CheckCircle2 className="h-4 w-4" /> Sent to Hub!</> : <><Zap className="h-4 w-4" /> Dispatch</>}
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
