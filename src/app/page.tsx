@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Mic, Camera, Bike, Radio, LocateFixed } from 'lucide-react';
+import { Mic, Camera, Bike, Radio, LocateFixed, Sun, Moon } from 'lucide-react';
 import { calculateQuantumOrder } from '@/core/vallanceEngine';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { ALL_CATEGORIES, UNIVERSAL_CATALOG, CatalogProduct } from '@/data/vallanceCatalog';
@@ -10,6 +10,7 @@ import { QuantumProductCard } from '@/components/QuantumProductCard';
 import { QuantumCheckoutDock } from '@/components/QuantumCheckoutDock';
 
 export default function VallanceConsumer3000() {
+  const [lightMode, setLightMode] = useState(false);
   const [locationLabel, setLocationLabel] = useState('Detect My Exact Location');
   const [gpsLocked, setGpsLocked] = useState(false);
   const [hubTab, setHubTab] = useState<'ALL' | 'TRUSTED' | 'NEARBY' | 'RANGE_8KM'>('ALL');
@@ -21,7 +22,8 @@ export default function VallanceConsumer3000() {
 
   const maxDist = basket.length > 0 ? Math.max(...basket.map((b) => b.distanceKm)) : 1.0;
   const calc = basket.length > 0 ? calculateQuantumOrder('VL-3000', basket, maxDist) : null;
-    const detectGps = () => {
+
+  const detectGps = () => {
     setLocationLabel('Locking Satellite GPS...');
     navigator.geolocation?.getCurrentPosition(
       (p) => { setLocationLabel(`Near Me • ${p.coords.latitude.toFixed(4)}, ${p.coords.longitude.toFixed(4)}`); setGpsLocked(true); },
@@ -33,8 +35,7 @@ export default function VallanceConsumer3000() {
   const toggleItem = (item: CatalogProduct) => {
     setBasket((prev) => prev.some((x) => x.itemId === item.itemId) ? prev.filter((x) => x.itemId !== item.itemId) : [...prev, item]);
   };
-
-  const handleDispatch = async () => {
+    const handleDispatch = async () => {
     if (!calc) return;
     if (isSupabaseConfigured) {
       await supabase.from('live_orders').insert({
@@ -53,64 +54,64 @@ export default function VallanceConsumer3000() {
     const hubOk = hubTab === 'ALL' || (hubTab === 'TRUSTED' && item.trustScore >= 99) || (hubTab === 'NEARBY' && item.distanceKm <= 1.5) || (hubTab === 'RANGE_8KM' && item.distanceKm > 1.5);
     return catOk && hubOk;
   });
-    return (
-    <div className="relative min-h-screen bg-[#04050D] text-slate-50 pb-36 overflow-x-hidden">
-      <div className="pointer-events-none fixed -top-32 left-1/2 -translate-x-1/2 h-[420px] w-[760px] rounded-full bg-gradient-to-r from-violet-600/30 via-cyan-500/25 to-emerald-400/20 blur-[130px]" />
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#04050D]/80 px-4 py-3 backdrop-blur-2xl">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-cyan-400/60 bg-gradient-to-br from-violet-600/40 via-cyan-500/25 to-black">
-              <span className="text-xl font-black text-cyan-200">V</span>
-            </div>
+
+  return (
+    <div className={`min-h-screen pb-36 transition-colors duration-300 ${lightMode ? 'bg-[#F4F7FB] text-slate-900' : 'bg-[#04060E] text-white'}`}>
+      <header className={`sticky top-0 z-40 border-b px-4 py-3 backdrop-blur-2xl ${lightMode ? 'border-slate-200 bg-white/85' : 'border-white/10 bg-[#04060E]/85'}`}>
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-emerald-400 font-black text-slate-950 text-xl shadow-lg">V</div>
             <div>
-              <span className="text-sm font-black tracking-[0.28em] text-white block">VALLANCE</span>
-              <span className="text-[9px] font-bold tracking-[0.22em] text-cyan-300">3000+ PLANETARY OS</span>
+              <span className="text-sm font-black tracking-[0.26em] block">VALLANCE</span>
+              <span className="text-[9px] font-extrabold tracking-widest text-emerald-500">3000+ SPATIAL OS</span>
             </div>
           </div>
-          <button onClick={detectGps} className={`flex items-center gap-1.5 rounded-2xl border px-3.5 py-2 text-[11px] font-bold ${gpsLocked ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-200' : 'border-cyan-400/50 bg-white/[0.08] text-cyan-100'}`}>
-            <LocateFixed className="h-3.5 w-3.5 text-cyan-300" /><span className="max-w-[165px] truncate">{locationLabel}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={detectGps} className={`flex items-center gap-1.5 rounded-2xl border px-3 py-2 text-[11px] font-bold ${gpsLocked ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-400' : 'border-cyan-500/40 bg-cyan-500/10 text-cyan-400'}`}>
+              <LocateFixed className="h-3.5 w-3.5" /><span className="max-w-[125px] truncate">{locationLabel}</span>
+            </button>
+            <button onClick={() => setLightMode((m) => !m)} className={`rounded-2xl border p-2 ${lightMode ? 'border-slate-200 bg-slate-100 text-slate-800' : 'border-white/15 bg-white/10 text-amber-300'}`}>
+              {lightMode ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-4xl px-4 pt-5 space-y-6">
-        <section className="relative overflow-hidden rounded-[2.2rem] border border-white/15 bg-gradient-to-b from-white/[0.08] via-[#090B1A]/90 to-[#04050D] p-6 text-center shadow-2xl">
-          <motion.div animate={{ rotate: 360 }} transition={{ duration: 24, repeat: Infinity, ease: 'linear' }} className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-80 w-80 rounded-full border border-dashed border-cyan-400/30" />
-          <div className="relative z-10 flex flex-col items-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/40 bg-violet-500/15 px-3.5 py-1 text-[10px] font-black tracking-[0.22em] text-violet-200">
-              <Radio className="h-3 w-3 text-cyan-400 animate-ping" /> ROADSIDE BANDI + ALL 17 CATEGORIES LIVE
-            </span>
-            <div className="my-5 flex items-center gap-6">
-              <motion.button animate={{ y: [0, -6, 0] }} transition={{ duration: 3, repeat: Infinity }} onClick={() => { setVoiceActive(true); setTimeout(() => setVoiceActive(false), 900); }} className="flex h-28 w-28 flex-col items-center justify-center rounded-full border-2 border-cyan-300 bg-gradient-to-b from-cyan-500/30 via-violet-600/25 to-black shadow-[0_0_70px_rgba(6,182,212,0.6)]">
-                <Mic className={`h-8 w-8 ${voiceActive ? 'text-amber-300 animate-bounce' : 'text-cyan-200'}`} />
-                <span className="mt-1.5 text-[10px] font-black uppercase text-white">{voiceActive ? 'Listening...' : 'Speak Telugu'}</span>
-              </motion.button>
-              <button className="flex h-16 w-16 flex-col items-center justify-center rounded-2xl border border-violet-400/50 bg-violet-950/50 text-violet-200">
-                <Camera className="h-6 w-6" /><span className="mt-1 text-[9px] font-bold">3D Scan</span>
-              </button>
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-extrabold text-cyan-200">
-              <Bike className="h-4 w-4 text-cyan-300" /> Aero-Bike Express Live • Active Range: {maxDist} km
-            </span>
+      <main className="mx-auto max-w-2xl px-4 pt-5 space-y-5">
+        <section className={`relative overflow-hidden rounded-[2.2rem] border p-6 text-center shadow-2xl ${lightMode ? 'border-slate-200 bg-gradient-to-b from-white to-cyan-50/60' : 'border-white/15 bg-gradient-to-b from-cyan-950/35 via-[#090D1C] to-[#04060E]'}`}>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-1 text-[10px] font-black tracking-[0.2em] text-emerald-400">
+            <Radio className="h-3 w-3 animate-ping" /> ROADSIDE BANDI + ALL 17 CATEGORIES
+          </span>
+          <div className="my-5 flex items-center justify-center gap-6">
+            <motion.button animate={{ y: [0, -6, 0] }} transition={{ duration: 3, repeat: Infinity }} onClick={() => { setVoiceActive(true); setTimeout(() => setVoiceActive(false), 900); }} className="flex h-28 w-28 flex-col items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 via-teal-300 to-emerald-400 text-slate-950 shadow-[0_0_50px_rgba(16,185,129,0.5)]">
+              <Mic className={`h-8 w-8 ${voiceActive ? 'animate-bounce' : ''}`} />
+              <span className="mt-1 text-[10px] font-black uppercase">{voiceActive ? 'Listening...' : 'Speak Telugu'}</span>
+            </motion.button>
+            <button className={`flex h-16 w-16 flex-col items-center justify-center rounded-2xl border ${lightMode ? 'border-slate-200 bg-white text-slate-700' : 'border-white/15 bg-white/5 text-cyan-300'}`}>
+              <Camera className="h-6 w-6" /><span className="mt-1 text-[9px] font-bold">3D Scan</span>
+            </button>
           </div>
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-1.5 text-xs font-extrabold text-emerald-400">
+            <Bike className="h-4 w-4" /> Aero-Bike Express Live • Active Range: {maxDist} km
+          </span>
         </section>
 
         <section className="space-y-3">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {[{ id: 'ALL', label: 'All Hubs (0–8km)' }, { id: 'NEARBY', label: 'Near Me (≤1.5km)' }, { id: 'TRUSTED', label: 'Trusted 99+ Hubs' }, { id: 'RANGE_8KM', label: 'Up to 8km Hubs' }].map((t) => (
-              <button key={t.id} onClick={() => setHubTab(t.id as 'ALL' | 'TRUSTED' | 'NEARBY' | 'RANGE_8KM')} className={`rounded-2xl py-2.5 px-2 text-[11px] font-extrabold border ${hubTab === t.id ? 'border-cyan-400 bg-gradient-to-r from-cyan-500/25 to-violet-500/25 text-white' : 'border-white/10 bg-white/[0.04] text-slate-400'}`}>{t.label}</button>
+              <button key={t.id} onClick={() => setHubTab(t.id as 'ALL' | 'TRUSTED' | 'NEARBY' | 'RANGE_8KM')} className={`rounded-2xl py-2.5 text-xs font-extrabold border ${hubTab === t.id ? 'border-emerald-400 bg-emerald-500/20 text-emerald-400' : lightMode ? 'border-slate-200 bg-white text-slate-600' : 'border-white/10 bg-white/[0.04] text-slate-400'}`}>{t.label}</button>
             ))}
           </div>
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {ALL_CATEGORIES.map((cat) => (
-              <button key={cat} onClick={() => setCategory(cat)} className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold border ${category === cat ? 'border-transparent bg-gradient-to-r from-cyan-400 to-violet-400 text-slate-950' : 'border-white/10 bg-white/[0.04] text-slate-300'}`}>{cat}</button>
+              <button key={cat} onClick={() => setCategory(cat)} className={`shrink-0 rounded-full px-4 py-2 text-xs font-extrabold border ${category === cat ? 'border-transparent bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950' : lightMode ? 'border-slate-200 bg-white text-slate-700' : 'border-white/10 bg-white/[0.05] text-slate-300'}`}>{cat}</button>
             ))}
           </div>
         </section>
 
-        <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        <section className="grid grid-cols-1 gap-4">
           {visibleItems.map((item) => (
-            <QuantumProductCard key={item.itemId} item={item} added={basket.some((b) => b.itemId === item.itemId)} onToggle={toggleItem} />
+            <QuantumProductCard key={item.itemId} item={item} added={basket.some((b) => b.itemId === item.itemId)} lightMode={lightMode} onToggle={toggleItem} />
           ))}
         </section>
 
