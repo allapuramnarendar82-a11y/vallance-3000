@@ -23,3 +23,4 @@ export function useTiltDrop(active: boolean, onTiltDrop: () => void) {
     return () => window.removeEventListener('deviceorientation', handleOrientation);
   }, [active, onTiltDrop]);
 }
+
